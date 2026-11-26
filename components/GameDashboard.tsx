@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { GameMeta } from "@/games/registry";
 import { DesktopLink, type DesktopDevice } from "@/components/DesktopLink";
 import {
@@ -29,6 +29,33 @@ type Props = {
 
 type LogLine = { t: string; text: string };
 
+const DECK_KEY = "gamehub:one-more-lawn:deck";
+const deckListeners = new Set<() => void>();
+
+function readDeckDownloaded() {
+  try {
+    return localStorage.getItem(DECK_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function subscribeDeck(onStoreChange: () => void) {
+  deckListeners.add(onStoreChange);
+  return () => {
+    deckListeners.delete(onStoreChange);
+  };
+}
+
+function markDeckDownloaded() {
+  try {
+    localStorage.setItem(DECK_KEY, "1");
+  } catch {
+    /* ignore */
+  }
+  deckListeners.forEach((listener) => listener());
+}
+
 export function GameDashboard({
   game,
   initialBindings,
@@ -50,6 +77,11 @@ export function GameDashboard({
   const [selAction, setSelAction] = useState("push_back");
   const [toast, setToast] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const deckDownloaded = useSyncExternalStore(
+    subscribeDeck,
+    readDeckDownloaded,
+    () => false,
+  );
 
   const pushLog = useCallback((text: string) => {
     setLog((L) =>
@@ -198,9 +230,24 @@ export function GameDashboard({
     </option>
   ));
 
+  function downloadDeck() {
+    if (deckDownloaded) return;
+    const blob = new Blob(
+      [JSON.stringify({ name: "One More Lawn deck", version: 1 })],
+      { type: "application/json" },
+    );
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "one-more-lawn-deck.json";
+    link.click();
+    URL.revokeObjectURL(url);
+    markDeckDownloaded();
+  }
+
   return (
-    <div className="space-y-5 pb-4">
-      <div className="flex items-center gap-4 rounded-[32px] bg-[var(--orange)] px-5 py-4 text-[var(--card-ink)] shadow-[0_18px_40px_rgba(22,48,52,0.18)]">
+    <div className={lawn ? "flex h-full min-h-0 flex-col gap-3 overflow-hidden" : "space-y-5 pb-4"}>
+      <div className={`flex items-center gap-4 rounded-[32px] bg-[var(--orange)] px-5 py-4 text-[var(--card-ink)] shadow-[0_18px_40px_rgba(22,48,52,0.18)] ${lawn ? "shrink-0" : ""}`}>
         <div className="flex h-16 w-16 flex-none items-center justify-center rounded-full bg-white/50 text-4xl">
           {game.emoji}
         </div>
@@ -238,7 +285,7 @@ export function GameDashboard({
         />
       )}
 
-      <div className="grid max-w-md grid-cols-2 gap-1 rounded-full bg-[var(--card)] p-1.5">
+      <div className={`grid max-w-md grid-cols-2 gap-1 rounded-full bg-[var(--card)] p-1.5 ${lawn ? "shrink-0" : ""}`}>
         <button
           type="button"
           className={`h-14 rounded-full text-base font-bold ${
@@ -264,24 +311,33 @@ export function GameDashboard({
       </div>
 
       {tab === "ov" ? (
-        <div className="grid items-start gap-4 lg:grid-cols-[1.5fr_1fr]">
-          <section className="rounded-[32px] bg-[var(--card)] p-5 text-[var(--card-ink)]">
-            <div className="flex items-center justify-between gap-3">
+        <div className={`grid gap-4 lg:grid-cols-[1.5fr_1fr] ${lawn ? "min-h-0 flex-1 items-stretch overflow-hidden" : "items-start"}`}>
+          <section className={`rounded-[32px] bg-[var(--card)] p-5 text-[var(--card-ink)] ${lawn ? "flex min-h-0 flex-col" : ""}`}>
+            <div className="flex shrink-0 items-start justify-between gap-3">
               <div>
                 <h2 className="text-2xl font-extrabold tracking-tight">
-                  Gifts
+                  {lawn ? "Gifts & events" : "Gifts"}
                 </h2>
                 <p className="mt-1 text-base text-[var(--card-mute)]">
-                  Tap a gift to change it. Test while the{" "}
-                  {desktop ? "desktop app is polling" : "game window is open"}.
+                  {lawn
+                    ? "Click the gift, follow, share, or comment..."
+                    : `Tap a gift to change it. Test while the ${
+                        desktop ? "desktop app is polling" : "game window is open"
+                      }.`}
                 </p>
               </div>
               <button
                 type="button"
-                className="h-12 flex-none rounded-full bg-[var(--sand)] px-5 text-base font-bold"
+                data-testid="add-gift"
+                aria-label={lawn ? "Add gift" : undefined}
+                className={
+                  lawn
+                    ? "flex h-11 w-11 flex-none items-center justify-center rounded-full bg-[var(--card-ink)] text-2xl font-bold text-[var(--ink)]"
+                    : "h-12 flex-none rounded-full bg-[var(--sand)] px-5 text-base font-bold"
+                }
                 onClick={openAdd}
               >
-                Add gift
+                {lawn ? "+" : "Add gift"}
               </button>
             </div>
             {Object.keys(bindings).length === 0 && (
@@ -289,7 +345,7 @@ export function GameDashboard({
                 No gifts yet.
               </p>
             )}
-            <ul className="mt-4 space-y-2">
+            <ul className={`mt-4 space-y-2 ${lawn ? "min-h-0 flex-1 overflow-y-auto" : ""}`}>
               {Object.entries(bindings).map(([name, action]) => (
                 <li
                   key={name}
@@ -344,7 +400,7 @@ export function GameDashboard({
             </ul>
           </section>
 
-          <div className="space-y-4">
+          <div className={`space-y-4 ${lawn ? "min-h-0 overflow-hidden" : ""}`}>
           <section className="rounded-[32px] bg-[var(--card)] p-5 text-[var(--card-ink)]">
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-2xl font-extrabold tracking-tight">Status</h2>
@@ -378,9 +434,27 @@ export function GameDashboard({
                 </li>
               ))}
             </ol>
+            {lawn && (
+              <div className="mt-4">
+                {deckDownloaded ? (
+                  <p data-testid="lawn-deck" className="text-lg font-extrabold text-[#0f7a56]">
+                    Downloaded
+                  </p>
+                ) : (
+                  <button
+                    type="button"
+                    data-testid="lawn-deck"
+                    onClick={downloadDeck}
+                    className="h-12 rounded-full bg-[var(--card-ink)] px-5 text-base font-bold text-[var(--ink)]"
+                  >
+                    Download Lawn Deck
+                  </button>
+                )}
+              </div>
+            )}
           </section>
 
-          <section className="rounded-[32px] bg-[var(--card)] p-5 text-[var(--card-ink)]">
+          {!lawn && <><section className="rounded-[32px] bg-[var(--card)] p-5 text-[var(--card-ink)]">
             <h2 className="text-2xl font-extrabold tracking-tight">Hook</h2>
             <p className="mt-2 text-base text-[var(--card-mute)]">
               Paste this into the bridge. Anyone with the URL can send gifts as
@@ -427,7 +501,7 @@ export function GameDashboard({
                 ))}
               </div>
             )}
-          </section>
+          </section></>}
           </div>
         </div>
       ) : isLavaSlug(game.slug) && isLavaSettings(settings) ? (

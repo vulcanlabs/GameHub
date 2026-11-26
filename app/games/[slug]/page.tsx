@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { getGame } from "@/games/registry";
 import { HubShell } from "@/components/HubShell";
 import { GameDashboard } from "@/components/GameDashboard";
+import { LAWN_SLUG } from "@/lib/gifts";
 import { PendingAccess } from "@/components/PendingAccess";
 import {
   asBindings,
@@ -63,7 +64,7 @@ export default async function GamePage({
       : [];
 
   return (
-    <HubShell active={slug}>
+    <HubShell active={slug} fill={slug === LAWN_SLUG}>
       <GameDashboard
         game={game}
         initialBindings={asBindings(config.bindings)}

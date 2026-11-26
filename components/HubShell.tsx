@@ -1,13 +1,16 @@
 import Link from "next/link";
 import { auth, signOut } from "@/lib/auth";
 import { canAccessGames, isAdminRole } from "@/lib/roles";
+import { TikFinityStatus } from "@/components/TikFinityStatus";
 
 export async function HubShell({
   children,
   active,
+  fill = false,
 }: {
   children: React.ReactNode;
   active?: string;
+  fill?: boolean;
 }) {
   const session = await auth();
   const admin = isAdminRole(session?.user?.role);
@@ -21,12 +24,23 @@ export async function HubShell({
     (Boolean(active) && active !== "home" && active !== "admin-users");
 
   return (
-    <div className="relative min-h-full">
-      <header className="sticky top-0 z-30 px-4 pt-[max(0.75rem,env(safe-area-inset-top))]">
-        <div className="mx-auto flex max-w-[480px] items-center gap-3 rounded-full bg-[var(--card)]/95 px-4 py-2.5 text-[var(--card-ink)] shadow-[0_10px_30px_rgba(22,48,52,0.16)] backdrop-blur">
+    <div className={fill ? "flex h-dvh flex-col overflow-hidden" : "relative min-h-full"}>
+      <header className={`z-30 shrink-0 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] ${fill ? "" : "sticky top-0"}`}>
+        <div className={`mx-auto flex items-center gap-3 rounded-full bg-[var(--card)]/95 px-4 py-2.5 text-[var(--card-ink)] shadow-[0_10px_30px_rgba(22,48,52,0.16)] backdrop-blur ${fill ? "max-w-[1040px]" : "max-w-[480px]"}`}>
+          {fill && (
+            <div data-testid="owner-card" className="min-w-0">
+              <div className="text-xl leading-none font-extrabold tracking-tight">
+                KRX
+              </div>
+              <div className="mt-1 text-sm whitespace-nowrap text-[var(--card-mute)]">
+                Owner - Discord, Out
+              </div>
+            </div>
+          )}
+          {fill && <TikFinityStatus />}
           <Link href="/" className="min-w-0 flex-1">
             <div className="text-xl leading-none font-extrabold tracking-tight">
-              Game Hub
+              {fill ? "" : "Game Hub"}
             </div>
             {session?.user ? (
               <div className="mt-1 truncate text-sm text-[var(--card-mute)]">
@@ -64,9 +78,23 @@ export async function HubShell({
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1040px] px-4 pt-6 pb-36">{children}</main>
+      <main
+        className={
+          fill
+            ? "mx-auto flex min-h-0 w-full max-w-[1040px] flex-1 flex-col overflow-hidden px-4 py-3"
+            : "mx-auto max-w-[1040px] px-4 pt-6 pb-36"
+        }
+      >
+        {children}
+      </main>
 
-      <nav className="fixed inset-x-0 bottom-0 z-40 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <nav
+        className={
+          fill
+            ? "shrink-0 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+            : "fixed inset-x-0 bottom-0 z-40 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+        }
+      >
         <div className="mx-auto flex max-w-[480px] gap-1 rounded-full bg-[var(--card)]/95 p-1.5 shadow-[0_12px_36px_rgba(22,48,52,0.2)] backdrop-blur">
           <Tab href="/" active={active === "home"}>
             Home
